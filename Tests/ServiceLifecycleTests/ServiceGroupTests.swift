@@ -966,7 +966,7 @@ final class ServiceGroupTests: XCTestCase {
             gracefulShutdownSignals: [.sigalrm]
         )
 
-        await withThrowingTaskGroup(of: Void.self) { group in
+        try await withThrowingTaskGroup(of: Void.self) { group in
             group.addTask {
                 try await serviceGroup.run()
             }
@@ -995,12 +995,14 @@ final class ServiceGroupTests: XCTestCase {
             // Let's exit from the second service
             await service2.resumeRunContinuation(with: .success(()))
 
-            service1.sendPing()
-            // Waiting to see that the remaining is still running
-            await XCTAsyncAssertEqual(await eventIterator1.next(), .runPing)
+            // The nested group finished, so the group now shuts down the first service
+            await XCTAsyncAssertEqual(await eventIterator1.next(), .shutdownGracefully)
 
             // Let's exit from the first service
             await service1.resumeRunContinuation(with: .success(()))
+
+            // The group finishes without an error
+            await XCTAsyncAssertNoThrow(try await group.next())
         }
     }
 
